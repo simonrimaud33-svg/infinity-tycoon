@@ -3,107 +3,174 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>INFINITY TYCOON</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#10172b;color:white;font-family:Arial;text-align:center}
-header{padding:18px;background:#192642}
-h1{color:#55eaff;margin:5px}
-.stats{display:flex;justify-content:space-around;padding:15px;background:#202e4c}
-main{padding:15px}
-button{border:0;border-radius:12px;padding:13px;margin:5px;background:#20b9d5;color:#071526;font-weight:bold;font-size:15px}
-#terrain{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:430px;margin:20px auto}
-.case{height:75px;background:#263957;border:2px solid #405779;border-radius:12px;font-size:27px;display:grid;place-items:center}
-#message{color:#a8eaff;min-height:25px}
+body{margin:0;padding:16px;background:#101827;color:white;font-family:Arial,sans-serif;text-align:center}
+h1{color:#55eaff}
+.stats{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:15px}
+.stat{background:#202f46;padding:12px;border-radius:12px}
+#menu{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:20px auto}
+.building{background:#263c59;border:2px solid #55eaff;color:white;padding:12px;border-radius:12px;font-size:16px;touch-action:none;cursor:grab}
+.building:active{background:#42658e}
+#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;max-width:440px;margin:20px auto}
+.cell{aspect-ratio:1;background:#26364b;border:2px solid #45617d;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:35px;touch-action:none}
+.cell.over{border-color:#55eaff;background:#36577b}
+button{cursor:pointer}
+#message{min-height:25px;color:#ffe58a}
 </style>
 </head>
 <body>
-<header>
-<h1>INFINITY TYCOON</h1>
-<div>Construis ton empire !</div>
-</header>
-<div class="stats">
-<div>💰 <span id="coins">500</span></div>
-<div>⚡ <span id="energy">25</span></div>
-</div>
-<main>
-<h2>🏙️ Mon empire</h2>
-<p id="message">Choisis un bâtiment puis touche une case libre.</p>
-<div id="terrain"></div>
-<h3>Construction</h3>
-<button onclick="choose('🏭',150,'Générateur')">🏭 Générateur - 150</button>
-<button onclick="choose('🔧',220,'Atelier')">🔧 Atelier - 220</button>
-<button onclick="choose('☀️',120,'Panneau solaire')">☀️ Solaire - 120</button>
-<p>Revenus : <span id="income">0</span> pièces/minute</p>
-<p><button onclick="collect()">💰 Récolter les revenus</button></p>
-<p><button onclick="resetGame()">Réinitialiser la partie</button></p>
-</main>
-<script>
-const defaults={coins:500,energy:25,buildings:Array(16).fill('')};
-let saved;
-try{saved=JSON.parse(localStorage.getItem('infinityTycoonSave'))}catch(e){}
-let coins=Number.isFinite(saved?.coins)?saved.coins:defaults.coins;
-let energy=Number.isFinite(saved?.energy)?saved.energy:defaults.energy;
-let buildings=Array.isArray(saved?.buildings)&&saved.buildings.length===16?saved.buildings:defaults.buildings;
-let selected=null,income=0;
 
-function calculateIncome(){
-income=buildings.reduce((sum,b)=>sum+(b==='🏭'?12:b==='🔧'?18:b==='☀️'?5:0),0);
-}
+<h1>🌌 INFINITY TYCOON</h1>
+<p>Construis ton empire futuriste !</p>
+
+<div class="stats">
+<div class="stat">💰 Pièces : <span id="coins">500</span></div>
+<div class="stat">⚡ Énergie : <span id="energy">25</span></div>
+<div class="stat">📈 Revenus/min : <span id="income">0</span></div>
+</div>
+
+<h2>🏗️ Choisis un bâtiment</h2>
+<p>Garde ton doigt appuyé sur un bâtiment et glisse-le vers une case vide.</p>
+
+<div id="menu">
+<button class="building" draggable="true" data-type="generator">⚡ Générateur<br>100 pièces</button>
+<button class="building" draggable="true" data-type="workshop">🏭 Atelier<br>150 pièces</button>
+<button class="building" draggable="true" data-type="solar">☀️ Centrale solaire<br>80 pièces</button>
+</div>
+
+<h2>🌆 Ta ville</h2>
+<div id="grid"></div>
+
+<p id="message">Choisis un bâtiment pour commencer !</p>
+
+<button onclick="collect()" class="building">💰 Récolter les revenus</button>
+<button onclick="resetGame()" class="building">🔄 Recommencer</button>
+
+<script>
+const SAVE_KEY="infinityTycoonSave";
+const prices={generator:100,workshop:150,solar:80};
+const icons={generator:"⚡",workshop:"🏭",solar:"☀️"};
+const production={generator:12,workshop:18,solar:5};
+
+let saved={};
+try{saved=JSON.parse(localStorage.getItem(SAVE_KEY))||{};}catch(e){}
+let coins=Number(saved.coins??500);
+let energy=Number(saved.energy??25);
+let buildings=Array.isArray(saved.buildings)?saved.buildings.slice(0,16):[];
+while(buildings.length<16)buildings.push(null);
+
+let lastTime=Date.now();
+
 function save(){
-localStorage.setItem('infinityTycoonSave',JSON.stringify({coins,energy,buildings}));
+localStorage.setItem(SAVE_KEY,JSON.stringify({coins,energy,buildings}));
 }
+
+function income(){
+return buildings.reduce((total,type)=>total+(production[type]||0),0);
+}
+
 function update(){
-calculateIncome();
-document.getElementById('coins').textContent=coins;
-document.getElementById('energy').textContent=energy;
-document.getElementById('income').textContent=income;
-let terrain=document.getElementById('terrain');
-terrain.innerHTML='';
-buildings.forEach((b,i)=>{
-let cell=document.createElement('button');
-cell.className='case';
-cell.textContent=b||'＋';
-cell.onclick=()=>place(i);
-terrain.appendChild(cell);
-});
+document.getElementById("coins").textContent=Math.floor(coins);
+document.getElementById("energy").textContent=energy;
+document.getElementById("income").textContent=income();
 save();
 }
-function choose(icon,price,name){
-selected={icon,price,name};
-document.getElementById('message').textContent='Choisi ! Touche une case libre pour poser '+name+'.';
+
+function drawGrid(){
+const grid=document.getElementById("grid");
+grid.innerHTML="";
+buildings.forEach((type,index)=>{
+const cell=document.createElement("div");
+cell.className="cell";
+cell.textContent=icons[type]||"";
+cell.dataset.index=index;
+
+cell.addEventListener("dragover",e=>{
+e.preventDefault();
+cell.classList.add("over");
+});
+cell.addEventListener("dragleave",()=>cell.classList.remove("over"));
+cell.addEventListener("drop",e=>{
+e.preventDefault();
+cell.classList.remove("over");
+placeBuilding(e.dataTransfer.getData("text/plain"),index);
+});
+
+cell.addEventListener("pointerup",()=>{
+if(window.dragType){
+placeBuilding(window.dragType,index);
+window.dragType=null;
 }
-function place(i){
-if(!selected){document.getElementById('message').textContent='Choisis un bâtiment en bas !';return;}
-if(buildings[i]){document.getElementById('message').textContent='Cette case est déjà occupée.';return;}
-if(coins<selected.price){document.getElementById('message').textContent='Pas assez de pièces !';return;}
-coins-=selected.price;
-buildings[i]=selected.icon;
-energy+=selected.icon==='☀️'?10:0;
-document.getElementById('message').textContent=selected.name+' construit !';
-selected=null;
+});
+
+grid.appendChild(cell);
+});
+}
+
+function placeBuilding(type,index){
+if(!prices[type])return;
+if(buildings[index]){
+message("Cette case est déjà occupée !");
+return;
+}
+if(coins<prices[type]){
+message("Pas assez de pièces !");
+return;
+}
+coins-=prices[type];
+buildings[index]=type;
+energy+=5;
+message(icons[type]+" Bâtiment construit !");
+drawGrid();
 update();
 }
+
+function message(text){
+document.getElementById("message").textContent=text;
+}
+
+document.querySelectorAll(".building[data-type]").forEach(button=>{
+button.addEventListener("dragstart",e=>{
+e.dataTransfer.setData("text/plain",button.dataset.type);
+});
+button.addEventListener("pointerdown",()=>{
+window.dragType=button.dataset.type;
+});
+button.addEventListener("pointercancel",()=>{
+window.dragType=null;
+});
+});
+
 function collect(){
-coins+=income;
-document.getElementById('message').textContent='Tu as gagné '+income+' pièces !';
+const amount=income();
+coins+=amount;
+message("Tu as récolté "+amount+" pièces !");
 update();
 }
+
 function resetGame(){
-if(!confirm('Effacer toute ta progression ?'))return;
-coins=500;energy=25;buildings=Array(16).fill('');
-selected=null;
-document.getElementById('message').textContent='Nouvelle partie commencée !';
+if(confirm("Veux-tu vraiment recommencer ta partie ?")){
+coins=500;
+energy=25;
+buildings=Array(16).fill(null);
+drawGrid();
 update();
+message("Nouvelle partie !");
 }
+}
+
 setInterval(()=>{
-if(income>0){
-coins+=income;
-document.getElementById('message').textContent='Tes bâtiments produisent automatiquement !';
+const now=Date.now();
+const elapsed=Math.min((now-lastTime)/60000,1);
+lastTime=now;
+coins+=income()*elapsed;
 update();
-}
-},60000);
+},1000);
+
+drawGrid();
 update();
 </script>
 </body>
