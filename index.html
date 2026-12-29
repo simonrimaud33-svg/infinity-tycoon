@@ -15,7 +15,6 @@ main{padding:15px}
 button{border:0;border-radius:12px;padding:13px;margin:5px;background:#20b9d5;color:#071526;font-weight:bold;font-size:15px}
 #terrain{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;max-width:430px;margin:20px auto}
 .case{height:75px;background:#263957;border:2px solid #405779;border-radius:12px;font-size:27px;display:grid;place-items:center}
-.case:active{background:#35628b}
 #message{color:#a8eaff;min-height:25px}
 </style>
 </head>
@@ -36,14 +35,30 @@ button{border:0;border-radius:12px;padding:13px;margin:5px;background:#20b9d5;co
 <button onclick="choose('🏭',150,'Générateur')">🏭 Générateur - 150</button>
 <button onclick="choose('🔧',220,'Atelier')">🔧 Atelier - 220</button>
 <button onclick="choose('☀️',120,'Panneau solaire')">☀️ Solaire - 120</button>
+<p>Revenus : <span id="income">0</span> pièces/minute</p>
 <p><button onclick="collect()">💰 Récolter les revenus</button></p>
+<p><button onclick="resetGame()">Réinitialiser la partie</button></p>
 </main>
 <script>
-let coins=500,energy=25,selected=null,income=0;
-let buildings=Array(16).fill('');
+const defaults={coins:500,energy:25,buildings:Array(16).fill('')};
+let saved;
+try{saved=JSON.parse(localStorage.getItem('infinityTycoonSave'))}catch(e){}
+let coins=Number.isFinite(saved?.coins)?saved.coins:defaults.coins;
+let energy=Number.isFinite(saved?.energy)?saved.energy:defaults.energy;
+let buildings=Array.isArray(saved?.buildings)&&saved.buildings.length===16?saved.buildings:defaults.buildings;
+let selected=null,income=0;
+
+function calculateIncome(){
+income=buildings.reduce((sum,b)=>sum+(b==='🏭'?12:b==='🔧'?18:b==='☀️'?5:0),0);
+}
+function save(){
+localStorage.setItem('infinityTycoonSave',JSON.stringify({coins,energy,buildings}));
+}
 function update(){
+calculateIncome();
 document.getElementById('coins').textContent=coins;
 document.getElementById('energy').textContent=energy;
+document.getElementById('income').textContent=income;
 let terrain=document.getElementById('terrain');
 terrain.innerHTML='';
 buildings.forEach((b,i)=>{
@@ -53,6 +68,7 @@ cell.textContent=b||'＋';
 cell.onclick=()=>place(i);
 terrain.appendChild(cell);
 });
+save();
 }
 function choose(icon,price,name){
 selected={icon,price,name};
@@ -64,7 +80,6 @@ if(buildings[i]){document.getElementById('message').textContent='Cette case est 
 if(coins<selected.price){document.getElementById('message').textContent='Pas assez de pièces !';return;}
 coins-=selected.price;
 buildings[i]=selected.icon;
-income+=selected.icon==='🏭'?12:selected.icon==='🔧'?18:5;
 energy+=selected.icon==='☀️'?10:0;
 document.getElementById('message').textContent=selected.name+' construit !';
 selected=null;
@@ -75,6 +90,20 @@ coins+=income;
 document.getElementById('message').textContent='Tu as gagné '+income+' pièces !';
 update();
 }
+function resetGame(){
+if(!confirm('Effacer toute ta progression ?'))return;
+coins=500;energy=25;buildings=Array(16).fill('');
+selected=null;
+document.getElementById('message').textContent='Nouvelle partie commencée !';
+update();
+}
+setInterval(()=>{
+if(income>0){
+coins+=income;
+document.getElementById('message').textContent='Tes bâtiments produisent automatiquement !';
+update();
+}
+},60000);
 update();
 </script>
 </body>
