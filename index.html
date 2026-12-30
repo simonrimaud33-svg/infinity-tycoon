@@ -3,175 +3,514 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>INFINITY TYCOON</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARMY EMPIRE V0.4</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
 <style>
 *{box-sizing:border-box}
-body{margin:0;padding:16px;background:#101827;color:white;font-family:Arial,sans-serif;text-align:center}
-h1{color:#55eaff}
-.stats{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:15px}
-.stat{background:#202f46;padding:12px;border-radius:12px}
-#menu{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:20px auto}
-.building{background:#263c59;border:2px solid #55eaff;color:white;padding:12px;border-radius:12px;font-size:16px;touch-action:none;cursor:grab}
-.building:active{background:#42658e}
-#grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;max-width:440px;margin:20px auto}
-.cell{aspect-ratio:1;background:#26364b;border:2px solid #45617d;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:35px;touch-action:none}
-.cell.over{border-color:#55eaff;background:#36577b}
-button{cursor:pointer}
-#message{min-height:25px;color:#ffe58a}
+body{margin:0;background:#0a1220;color:#edf4ff;font-family:Arial,sans-serif}
+header{background:#142238;padding:14px 18px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;border-bottom:1px solid #30445e}
+h1{margin:0;color:#62e2ae;font-size:23px}
+.small{font-size:11px;color:#91a7c0;margin-top:4px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px}
+.stat,.panel{background:#17273d;border:1px solid #2c435f;border-radius:11px;padding:12px}
+.stat{text-align:center}
+.stat span{font-size:11px;color:#9eb2ca}
+.stat strong{display:block;font-size:19px;margin-top:5px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:12px;padding:0 12px 12px}
+.panel{margin-bottom:12px}
+h2{font-size:15px;color:#72dfb5;margin:0 0 12px}
+#map{height:65vh;min-height:380px;border-radius:9px;background:#102e48}
+button{border:0;border-radius:8px;padding:11px;background:#247c60;color:white;font-weight:bold;cursor:pointer}
+button:active{transform:scale(.97)}
+button.blue{background:#356da7}
+button.orange{background:#a66a2e}
+button.red{background:#a04450}
+button:disabled{opacity:.4}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
+.actions button{font-size:12px}
+.row{display:flex;justify-content:space-between;gap:8px;margin:10px 0;font-size:12px}
+#selected{font-size:13px;line-height:1.8;color:#cbd9e9}
+#notice{font-size:12px;color:#72dfb5;min-height:18px;margin-top:8px}
+.log{max-height:160px;overflow:auto;font-size:12px;line-height:1.7;color:#c1d0e2}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:#b5c5d8;margin-top:10px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+footer{text-align:center;padding:15px;color:#71869e;font-size:11px}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#18283d;color:white}
+.leaflet-control-zoom a{background:#18283d!important;color:white!important;border-color:#354b65!important}
+.country-label{color:white;font-size:10px;font-weight:bold;text-shadow:1px 1px 3px #000;white-space:nowrap}
+@keyframes pulse{0%{fill-opacity:.3}50%{fill-opacity:1}100%{fill-opacity:.65}}
+@media(max-width:760px){
+ main{grid-template-columns:1fr}
+ #map{height:52vh;min-height:330px}
+ .stats{grid-template-columns:repeat(2,1fr)}
+}
 </style>
 </head>
-<body>
 
-<h1>🌌 INFINITY TYCOON</h1>
-<p>Construis ton empire futuriste !</p>
+<body>
+<header>
+ <div>
+  <h1>⚔ ARMY EMPIRE</h1>
+  <div class="small">WORLD MAP — VERSION 0.4</div>
+ </div>
+ <div>
+  <div class="small">DURÉE DE LA PARTIE</div>
+  <strong id="clock">00:00</strong>
+ </div>
+</header>
 
 <div class="stats">
-<div class="stat">💰 Pièces : <span id="coins">500</span></div>
-<div class="stat">⚡ Énergie : <span id="energy">25</span></div>
-<div class="stat">📈 Revenus/min : <span id="income">0</span></div>
+ <div class="stat"><span>💰 ARGENT</span><strong id="money">5000</strong></div>
+ <div class="stat"><span>🪨 MATÉRIAUX</span><strong id="materials">300</strong></div>
+ <div class="stat"><span>👥 PERSONNEL</span><strong id="people">500</strong></div>
+ <div class="stat"><span>🪖 ARMÉE</span><strong id="army">30</strong></div>
 </div>
 
-<h2>🏗️ Choisis un bâtiment</h2>
-<p>Garde ton doigt appuyé sur un bâtiment et glisse-le vers une case vide.</p>
+<main>
+<section>
+ <div class="panel">
+  <h2>🌍 CARTE DU MONDE</h2>
+  <div id="map"></div>
+  <div class="legend">
+   <span><i class="dot" style="background:#21bd86"></i>Ton empire</span>
+   <span><i class="dot" style="background:#e05261"></i>Rouge</span>
+   <span><i class="dot" style="background:#478de0"></i>Bleu</span>
+   <span><i class="dot" style="background:#777f91"></i>Noir</span>
+   <span><i class="dot" style="background:#a2aab5"></i>Neutre</span>
+  </div>
+  <div class="small">Sélectionne un pays en appuyant dessus. Zoom et déplacement disponibles.</div>
+ </div>
 
-<div id="menu">
-<button class="building" draggable="true" data-type="generator">⚡ Générateur<br>100 pièces</button>
-<button class="building" draggable="true" data-type="workshop">🏭 Atelier<br>150 pièces</button>
-<button class="building" draggable="true" data-type="solar">☀️ Centrale solaire<br>80 pièces</button>
-</div>
+ <div class="panel">
+  <h2>🎯 TERRITOIRE SÉLECTIONNÉ</h2>
+  <div id="selected">Chargement de la carte...</div>
+  <div id="notice"></div>
+  <div class="actions">
+   <button onclick="attack()">⚔ Étendre l'empire</button>
+   <button class="orange" onclick="recruit('infantry')">🪖 +10 fantassins</button>
+   <button class="orange" onclick="recruit('tanks')">🚜 +2 chars</button>
+   <button class="blue" onclick="recruit('recon')">🔭 +3 éclaireurs</button>
+   <button onclick="build('mine')">⛏ Construire une mine</button>
+   <button onclick="build('base')">🏰 Construire une base</button>
+   <button class="blue" onclick="upgrade()">⬆ Améliorer la base</button>
+   <button class="red" onclick="saveGame()">💾 Sauvegarder</button>
+  </div>
+ </div>
+</section>
 
-<h2>🌆 Ta ville</h2>
-<div id="grid"></div>
+<aside>
+ <div class="panel">
+  <h2>🏰 MON EMPIRE</h2>
+  <div class="row"><span>Pays contrôlés</span><strong id="territories">0</strong></div>
+  <div class="row"><span>Bases</span><strong id="bases">1</strong></div>
+  <div class="row"><span>Mines</span><strong id="mines">0</strong></div>
+  <div class="row"><span>Niveau des bases</span><strong id="level">1</strong></div>
+  <div class="row"><span>Pays de départ</span><strong id="home">—</strong></div>
+ </div>
 
-<p id="message">Choisis un bâtiment pour commencer !</p>
+ <div class="panel">
+  <h2>🤖 ADVERSAIRES</h2>
+  <div id="enemies"></div>
+ </div>
 
-<button onclick="collect()" class="building">💰 Récolter les revenus</button>
-<button onclick="resetGame()" class="building">🔄 Recommencer</button>
+ <div class="panel">
+  <h2>📈 ÉCONOMIE</h2>
+  <div class="row"><span>Argent / seconde</span><strong id="income">0</strong></div>
+  <div class="row"><span>Matériaux / seconde</span><strong id="production">0</strong></div>
+  <div class="row"><span>Population disponible</span><strong id="available">0</strong></div>
+ </div>
+
+ <div class="panel">
+  <h2>📜 JOURNAL</h2>
+  <div class="log" id="log">Bienvenue commandant ! Construis ton empire.</div>
+ </div>
+</aside>
+</main>
+
+<footer>ARMY EMPIRE V0.4 — Prototype solo. Connexion Internet nécessaire pour charger la carte.</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
 <script>
-const SAVE_KEY="infinityTycoonSave";
-const prices={generator:100,workshop:150,solar:80};
-const icons={generator:"⚡",workshop:"🏭",solar:"☀️"};
-const production={generator:12,workshop:18,solar:5};
+const COLORS={
+ player:"#21bd86",
+ red:"#e05261",
+ blue:"#478de0",
+ black:"#777f91",
+ neutral:"#a2aab5"
+};
 
-let saved={};
-try{saved=JSON.parse(localStorage.getItem(SAVE_KEY))||{};}catch(e){}
-let coins=Number(saved.coins??500);
-let energy=Number(saved.energy??25);
-let buildings=Array.isArray(saved.buildings)?saved.buildings.slice(0,16):[];
-while(buildings.length<16)buildings.push(null);
+const FACTIONS={
+ player:"TON EMPIRE",
+ red:"EMPIRE ROUGE",
+ blue:"EMPIRE BLEU",
+ black:"EMPIRE NOIR",
+ neutral:"NEUTRE"
+};
 
-let lastTime=Date.now();
+let game={
+ money:5000,
+ materials:300,
+ people:500,
+ infantry:30,
+ tanks:2,
+ recon:0,
+ seconds:0,
+ selected:null,
+ home:null,
+ bases:1,
+ mines:0,
+ level:1,
+ countries:{},
+ initialized:false
+};
 
-function save(){
-localStorage.setItem(SAVE_KEY,JSON.stringify({coins,energy,buildings}));
+let map;
+let geoLayer;
+let countryLayers={};
+
+function log(message){
+ const box=document.getElementById("log");
+ box.innerHTML="• "+message+"<br>"+box.innerHTML;
 }
 
-function income(){
-return buildings.reduce((total,type)=>total+(production[type]||0),0);
+function notify(message){
+ document.getElementById("notice").textContent=message;
 }
 
-function update(){
-document.getElementById("coins").textContent=Math.floor(coins);
-document.getElementById("energy").textContent=energy;
-document.getElementById("income").textContent=income();
-save();
+function totalArmy(){
+ return game.infantry+game.tanks*5+game.recon*2;
 }
 
-function drawGrid(){
-const grid=document.getElementById("grid");
-grid.innerHTML="";
-buildings.forEach((type,index)=>{
-const cell=document.createElement("div");
-cell.className="cell";
-cell.textContent=icons[type]||"";
-cell.dataset.index=index;
-
-cell.addEventListener("dragover",e=>{
-e.preventDefault();
-cell.classList.add("over");
-});
-cell.addEventListener("dragleave",()=>cell.classList.remove("over"));
-cell.addEventListener("drop",e=>{
-e.preventDefault();
-cell.classList.remove("over");
-placeBuilding(e.dataTransfer.getData("text/plain"),index);
-});
-
-cell.addEventListener("pointerup",()=>{
-if(window.dragType){
-placeBuilding(window.dragType,index);
-window.dragType=null;
-}
-});
-
-grid.appendChild(cell);
-});
+function randomOwner(){
+ const n=Math.random();
+ if(n<0.12)return "red";
+ if(n<0.24)return "blue";
+ if(n<0.34)return "black";
+ return "neutral";
 }
 
-function placeBuilding(type,index){
-if(!prices[type])return;
-if(buildings[index]){
-message("Cette case est déjà occupée !");
-return;
-}
-if(coins<prices[type]){
-message("Pas assez de pièces !");
-return;
-}
-coins-=prices[type];
-buildings[index]=type;
-energy+=5;
-message(icons[type]+" Bâtiment construit !");
-drawGrid();
-update();
+function randomArmy(owner){
+ if(owner==="player")return 30;
+ if(owner==="neutral")return 10+Math.floor(Math.random()*15);
+ return 15+Math.floor(Math.random()*20);
 }
 
-function message(text){
-document.getElementById("message").textContent=text;
+function countryStyle(feature){
+ const c=game.countries[String(feature.properties.ISO_A3)];
+ if(!c)return {fillColor:"#a2aab5",fillOpacity:.6,color:"#dce8f4",weight:.7};
+ return {
+  fillColor:COLORS[c.owner],
+  fillOpacity:game.selected===String(feature.properties.ISO_A3)?.95:.65,
+  color:game.selected===String(feature.properties.ISO_A3)?"#ffffff":"#dce8f4",
+  weight:game.selected===String(feature.properties.ISO_A3)?2.5:.7
+ };
 }
 
-document.querySelectorAll(".building[data-type]").forEach(button=>{
-button.addEventListener("dragstart",e=>{
-e.dataTransfer.setData("text/plain",button.dataset.type);
-});
-button.addEventListener("pointerdown",()=>{
-window.dragType=button.dataset.type;
-});
-button.addEventListener("pointercancel",()=>{
-window.dragType=null;
-});
-});
-
-function collect(){
-const amount=income();
-coins+=amount;
-message("Tu as récolté "+amount+" pièces !");
-update();
+function updateMap(){
+ if(geoLayer)geoLayer.setStyle(countryStyle);
 }
 
-function resetGame(){
-if(confirm("Veux-tu vraiment recommencer ta partie ?")){
-coins=500;
-energy=25;
-buildings=Array(16).fill(null);
-drawGrid();
-update();
-message("Nouvelle partie !");
-}
+function selectCountry(id){
+ game.selected=id;
+ const c=game.countries[id];
+ if(!c)return;
+
+ document.getElementById("selected").innerHTML=
+  "<strong>"+c.name+"</strong><br>"+
+  "Propriétaire : "+FACTIONS[c.owner]+"<br>"+
+  "Forces : "+c.army+" unités<br>"+
+  "Base : "+(c.base?"Oui":"Non")+"<br>"+
+  "Mine : "+(c.mine?"Oui":"Non");
+
+ updateMap();
+ render();
 }
 
-setInterval(()=>{
-const now=Date.now();
-const elapsed=Math.min((now-lastTime)/60000,1);
-lastTime=now;
-coins+=income()*elapsed;
-update();
-},1000);
+function initializeCountries(features){
+ if(game.initialized)return;
 
-drawGrid();
-update();
+ features.forEach(feature=>{
+  const id=feature.properties.ISO_A3;
+  if(!id||id===""){
+   return;
+  }
+  const owner=randomOwner();
+  game.countries[id]={
+   name:feature.properties.ADMIN||"Pays inconnu",
+   owner:owner,
+   army:randomArmy(owner),
+   base:false,
+   mine:false,
+   level:1
+  };
+ });
+
+ const ids=Object.keys(game.countries);
+ if(!ids.length)throw new Error("Aucun pays trouvé");
+
+ const home=ids[Math.floor(Math.random()*ids.length)];
+ game.countries[home].owner="player";
+ game.countries[home].army=30;
+ game.countries[home].base=true;
+ game.home=home;
+ game.selected=home;
+ game.initialized=true;
+
+ log("Ton pays de départ est "+game.countries[home].name+".");
+}
+
+function startMap(){
+ map=L.map("map",{zoomControl:true,minZoom:2,worldCopyJump:true})
+  .setView([25,5],2);
+
+ L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}{r}.png",{
+  attribution:"© OpenStreetMap © CARTO",
+  subdomains:"abcd",
+  maxZoom:19
+ }).addTo(map);
+
+ fetch("https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson")
+ .then(response=>{
+  if(!response.ok)throw new Error("Carte indisponible");
+  return response.json();
+ })
+ .then(data=>{
+  initializeCountries(data.features);
+
+  geoLayer=L.geoJSON(data,{
+   style:countryStyle,
+   onEachFeature:(feature,layer)=>{
+    const id=feature.properties.ISO_A3;
+    const c=game.countries[id];
+    if(!c)return;
+    layer.bindTooltip(c.name,{sticky:true,className:"country-label"});
+    layer.on("click",()=>selectCountry(id));
+    countryLayers[id]=layer;
+   }
+  }).addTo(map);
+
+  map.fitBounds(geoLayer.getBounds());
+  selectCountry(game.selected);
+  render();
+ })
+ .catch(error=>{
+  document.getElementById("selected").textContent=
+   "Impossible de charger la carte. Vérifie ta connexion Internet puis actualise la page.";
+  log("Erreur de chargement de la carte.");
+ });
+}
+
+function render(){
+ document.getElementById("money").textContent=Math.floor(game.money);
+ document.getElementById("materials").textContent=Math.floor(game.materials);
+ document.getElementById("people").textContent=Math.floor(game.people);
+ document.getElementById("army").textContent=totalArmy();
+
+ const countries=Object.values(game.countries);
+ const owned=countries.filter(c=>c.owner==="player").length;
+
+ document.getElementById("territories").textContent=owned;
+ document.getElementById("bases").textContent=game.bases;
+ document.getElementById("mines").textContent=game.mines;
+ document.getElementById("level").textContent=game.level;
+ document.getElementById("home").textContent=
+  game.home&&game.countries[game.home]?game.countries[game.home].name:"—";
+
+ document.getElementById("income").textContent="+"+(owned*3+game.bases*2);
+ document.getElementById("production").textContent="+"+(game.mines*2);
+ document.getElementById("available").textContent=Math.floor(game.people);
+
+ const enemies=document.getElementById("enemies");
+ enemies.innerHTML="";
+ ["red","blue","black"].forEach(owner=>{
+  const count=countries.filter(c=>c.owner===owner).length;
+  const line=document.createElement("div");
+  line.className="row";
+  line.innerHTML="<span>"+FACTIONS[owner]+"</span><strong>"+count+" pays</strong>";
+  enemies.appendChild(line);
+ });
+}
+
+function recruit(type){
+ let cost,amount;
+ if(type==="infantry"){cost=300;amount=10;}
+ if(type==="tanks"){cost=700;amount=2;}
+ if(type==="recon"){cost=400;amount=3;}
+
+ if(game.money<cost||game.people<amount*5){
+  notify("Ressources insuffisantes.");
+  return;
+ }
+
+ game.money-=cost;
+ game.people-=amount*5;
+ game[type]+=amount;
+ notify("Recrutement terminé !");
+ log(amount+" nouvelles unités recrutées.");
+ render();
+}
+
+function build(type){
+ const c=game.countries[game.selected];
+ if(!c||c.owner!=="player"){
+  notify("Tu dois sélectionner un de tes pays.");
+  return;
+ }
+
+ if(type==="mine"){
+  if(c.mine){notify("Une mine existe déjà ici.");return;}
+  if(game.money<700||game.materials<50){
+   notify("Il faut 700 argent et 50 matériaux.");return;
+  }
+  game.money-=700;
+  game.materials-=50;
+  c.mine=true;
+  game.mines++;
+  log("Mine construite en "+c.name+".");
+ }else{
+  if(c.base){notify("Une base existe déjà ici.");return;}
+  if(game.money<1200||game.materials<80){
+   notify("Il faut 1200 argent et 80 matériaux.");return;
+  }
+  game.money-=1200;
+  game.materials-=80;
+  c.base=true;
+  game.bases++;
+  log("Base construite en "+c.name+".");
+ }
+
+ notify("Construction terminée !");
+ render();
+ updateMap();
+}
+
+function upgrade(){
+ const c=game.countries[game.selected];
+ if(!c||c.owner!=="player"||!c.base){
+  notify("Sélectionne une de tes bases.");
+  return;
+ }
+ if(game.money<1000||game.materials<100){
+  notify("Ressources insuffisantes.");
+  return;
+ }
+ game.money-=1000;
+ game.materials-=100;
+ c.level++;
+ game.level++;
+ log("Base améliorée en "+c.name+".");
+ notify("Base améliorée !");
+ render();
+}
+
+function attack(){
+ const c=game.countries[game.selected];
+ if(!c){notify("Sélectionne un pays.");return;}
+ if(c.owner==="player"){notify("Ce pays t'appartient déjà.");return;}
+ if(totalArmy()<10||game.money<100){
+  notify("Il faut au moins 10 unités et 100 argent.");
+  return;
+ }
+
+ game.money-=100;
+ const power=Math.floor(totalArmy()*.65+Math.random()*totalArmy()*.5);
+
+ if(power>c.army){
+  c.owner="player";
+  c.army=Math.max(3,power-c.army);
+  const loss=Math.min(game.infantry,Math.ceil(c.army*.2));
+  game.infantry=Math.max(0,game.infantry-loss);
+
+  log(c.name+" rejoint ton empire !");
+  notify("✨ Nouveau territoire conquis !");
+  const layer=countryLayers[game.selected];
+  if(layer){
+   layer.setStyle({fillColor:"#ffffff",fillOpacity:1,weight:3});
+   setTimeout(updateMap,250);
+  }
+ }else{
+  game.infantry=Math.max(0,game.infantry-5);
+  log("L'opération a échoué en "+c.name+".");
+  notify("L'adversaire a résisté.");
+ }
+
+ render();
+ updateMap();
+ saveGame();
+}
+
+function aiTurn(){
+ const ids=Object.keys(game.countries);
+ ["red","blue","black"].forEach(owner=>{
+  const own=ids.filter(id=>game.countries[id].owner===owner);
+  const targets=ids.filter(id=>game.countries[id].owner==="neutral");
+
+  if(!own.length||!targets.length)return;
+
+  const target=targets[Math.floor(Math.random()*targets.length)];
+  const c=game.countries[target];
+
+  if(Math.random()>.45){
+   c.owner=owner;
+   c.army=10+Math.floor(Math.random()*15);
+   log(FACTIONS[owner]+" a étendu son territoire.");
+  }
+ });
+ updateMap();
+ render();
+}
+
+function economyTick(){
+ const owned=Object.values(game.countries).filter(c=>c.owner==="player").length;
+ game.money+=owned*3+game.bases*2;
+ game.materials+=game.mines*2;
+ game.people+=1;
+ game.seconds++;
+
+ const minutes=String(Math.floor(game.seconds/60)).padStart(2,"0");
+ const seconds=String(game.seconds%60).padStart(2,"0");
+ document.getElementById("clock").textContent=minutes+":"+seconds;
+
+ render();
+ if(game.seconds%20===0)saveGame();
+}
+
+function saveGame(){
+ try{
+  localStorage.setItem("armyEmpireV04",JSON.stringify(game));
+  notify("Partie sauvegardée sur cet appareil.");
+ }catch(e){
+  notify("Sauvegarde impossible.");
+ }
+}
+
+function loadGame(){
+ try{
+  const saved=localStorage.getItem("armyEmpireV04");
+  if(!saved)return false;
+  const data=JSON.parse(saved);
+  if(!data||!data.countries||!data.initialized)return false;
+  game={...game,...data};
+  return true;
+ }catch(e){
+  return false;
+ }
+}
+
+function startGame(){
+ const loaded=loadGame();
+ if(loaded){
+  log("Partie précédente chargée.");
+ }
+ startMap();
+ setInterval(economyTick,1000);
+ setInterval(aiTurn,8000);
+}
+
+startGame();
 </script>
 </body>
 </html>
